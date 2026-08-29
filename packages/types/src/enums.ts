@@ -1,0 +1,113 @@
+export enum UserRole {
+  PASSENGER = 'PASSENGER',
+  DATA_OPERATOR = 'DATA_OPERATOR',
+  ADMIN = 'ADMIN',
+}
+
+export enum TrainType {
+  VANDE_BHARAT = 'VANDE_BHARAT',
+  RAJDHANI = 'RAJDHANI',
+  SHATABDI = 'SHATABDI',
+  SUPERFAST = 'SUPERFAST',
+  EXPRESS = 'EXPRESS',
+  PASSENGER = 'PASSENGER',
+  GARIB_RATH = 'GARIB_RATH',
+  DURONTO = 'DURONTO',
+  SPECIAL = 'SPECIAL',
+}
+
+export enum TrainClass {
+  FIRST_AC = '1A',
+  SECOND_AC = '2A',
+  THIRD_AC = '3A',
+  THIRD_AC_ECONOMY = '3E',
+  EXECUTIVE_CHAIR_CAR = 'EC',
+  AC_CHAIR_CAR = 'CC',
+  SLEEPER = 'SL',
+  SECOND_SEATING = '2S',
+}
+
+export enum RunningDay {
+  MON = 'MON',
+  TUE = 'TUE',
+  WED = 'WED',
+  THU = 'THU',
+  FRI = 'FRI',
+  SAT = 'SAT',
+  SUN = 'SUN',
+}
+
+export enum TrainRunningStatusEnum {
+  ON_TIME = 'ON_TIME',
+  DELAYED = 'DELAYED',
+  ARRIVED = 'ARRIVED',
+  DEPARTED = 'DEPARTED',
+  CANCELLED = 'CANCELLED',
+  DIVERTED = 'DIVERTED',
+  RESCHEDULED = 'RESCHEDULED',
+}
+
+export enum ChartingStatus {
+  CHART_PREPARED = 'CHART_PREPARED',
+  CHART_NOT_PREPARED = 'CHART_NOT_PREPARED',
+}
+
+export enum BerthType {
+  LOWER = 'LOWER',
+  MIDDLE = 'MIDDLE',
+  UPPER = 'UPPER',
+  SIDE_LOWER = 'SIDE_LOWER',
+  SIDE_UPPER = 'SIDE_UPPER',
+  WINDOW_SIDE = 'WINDOW_SIDE',
+  CABIN = 'CABIN',
+}
+
+export enum AlertType {
+  DELAY = 'DELAY',
+  DEPARTURE = 'DEPARTURE',
+  ARRIVAL = 'ARRIVAL',
+  PLATFORM_CHANGE = 'PLATFORM_CHANGE',
+  PNR_STATUS_CHANGE = 'PNR_STATUS_CHANGE',
+}
+
+export enum NotificationChannel {
+  PUSH = 'PUSH',
+  EMAIL = 'EMAIL',
+  SMS = 'SMS',
+  IN_APP = 'IN_APP',
+}
+
+export enum FavoriteType {
+  TRAIN = 'TRAIN',
+  STATION = 'STATION',
+  ROUTE = 'ROUTE',
+}
+
+export enum JourneyStatus {
+  UPCOMING = 'UPCOMING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum AnnouncementSeverity {
+  INFO = 'INFO',
+  WARNING = 'WARNING',
+  CRITICAL = 'CRITICAL',
+}
+
+export enum UserReportType {
+  INCORRECT_DELAY = 'INCORRECT_DELAY',
+  WRONG_PLATFORM = 'WRONG_PLATFORM',
+  COACH_MISMATCH = 'COACH_MISMATCH',
+  TIMETABLE_INACCURACY = 'TIMETABLE_INACCURACY',
+  FACILITY_ISSUE = 'FACILITY_ISSUE',
+  OTHER = 'OTHER',
+}
+
+export enum ReportStatus {
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+  RESOLVED = 'RESOLVED',
+}

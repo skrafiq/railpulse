@@ -1,0 +1,423 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PASSENGER
+  DATA_OPERATOR
+  ADMIN
+}
+
+enum TrainType {
+  VANDE_BHARAT
+  RAJDHANI
+  SHATABDI
+  SUPERFAST
+  EXPRESS
+  PASSENGER
+  GARIB_RATH
+  DURONTO
+  SPECIAL
+}
+
+enum RunningStatusEnum {
+  ON_TIME
+  DELAYED
+  ARRIVED
+  DEPARTED
+  CANCELLED
+  DIVERTED
+  RESCHEDULED
+}
+
+enum ChartingStatus {
+  CHART_PREPARED
+  CHART_NOT_PREPARED
+}
+
+enum BerthType {
+  LOWER
+  MIDDLE
+  UPPER
+  SIDE_LOWER
+  SIDE_UPPER
+  WINDOW_SIDE
+  CABIN
+}
+
+enum AlertType {
+  DELAY
+  DEPARTURE
+  ARRIVAL
+  PLATFORM_CHANGE
+  PNR_STATUS_CHANGE
+}
+
+enum NotificationChannel {
+  PUSH
+  EMAIL
+  SMS
+  IN_APP
+}
+
+enum FavoriteType {
+  TRAIN
+  STATION
+  ROUTE
+}
+
+enum JourneyStatus {
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum AnnouncementSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum UserReportType {
+  INCORRECT_DELAY
+  WRONG_PLATFORM
+  COACH_MISMATCH
+  TIMETABLE_INACCURACY
+  FACILITY_ISSUE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  RESOLVED
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  passwordHash    String
+  fullName        String
+  phoneNumber     String?
+  role            UserRole       @default(PASSENGER)
+  isEmailVerified Boolean        @default(false)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  sessions        Session[]
+  alerts          Alert[]
+  notifications   Notification[]
+  favorites       Favorite[]
+  journeys        Journey[]
+  reports         UserReport[]   @relation("UserReportsSubmitted")
+  reviewedReports UserReport[]   @relation("UserReportsReviewed")
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Station {
+  id          String      @id @default(uuid())
+  code        String      @unique // e.g. "HYB", "NDLS", "MAS"
+  name        String
+  city        String
+  state       String
+  latitude    Float
+  longitude   Float
+  facilities  Json        @default("{}")
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  stopsAsStation   TrainStop[]
+  sourceTrains     Train[]       @relation("TrainSourceStation")
+  destTrains       Train[]       @relation("TrainDestinationStation")
+  platforms        Platform[]
+  announcements    Announcement[]
+  reports          UserReport[]
+  pnrFrom          PNRRecord[]   @relation("PNRFromStation")
+  pnrTo            PNRRecord[]   @relation("PNRToStation")
+  pnrBoarding      PNRRecord[]   @relation("PNRBoardingStation")
+  currentStatuses  TrainRunningStatus[] @relation("CurrentStationStatus")
+  nextStatuses     TrainRunningStatus[] @relation("NextStationStatus")
+  journeyFrom      Journey[]     @relation("JourneyFromStation")
+  journeyTo        Journey[]     @relation("JourneyToStation")
+
+  @@index([code])
+  @@index([city])
+  @@map("stations")
+}
+
+model Train {
+  id                  String       @id @default(uuid())
+  trainNumber         String       @unique // e.g. "12760"
+  name                String       // e.g. "Charminar Express"
+  trainType           TrainType    @default(EXPRESS)
+  sourceStationId     String
+  sourceStation       Station      @relation("TrainSourceStation", fields: [sourceStationId], references: [id])
+  destinationStationId String
+  destinationStation Station      @relation("TrainDestinationStation", fields: [destinationStationId], references: [id])
+  runsOnDays          String[]     // ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+  availableClasses    String[]     // ["1A", "2A", "3A", "SL", "2S"]
+  isActive            Boolean      @default(true)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  stops               TrainStop[]
+  schedules           TrainSchedule[]
+  runningStatuses     TrainRunningStatus[]
+  pnrs                PNRRecord[]
+  alerts              Alert[]
+  journeys            Journey[]
+  announcements       Announcement[]
+  reports             UserReport[]
+
+  @@index([trainNumber])
+  @@index([sourceStationId])
+  @@index([destinationStationId])
+  @@map("trains")
+}
+
+model TrainStop {
+  id                 String   @id @default(uuid())
+  trainId            String
+  train              Train    @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  stationId          String
+  station            Station  @relation(fields: [stationId], references: [id])
+  stopSequence       Int
+  scheduledArrival   String   // "HH:mm"
+  scheduledDeparture String   // "HH:mm"
+  haltMinutes        Int      @default(2)
+  distanceKm         Float    @default(0.0)
+  platformNumber     Int?
+  dayOffset          Int      @default(0)
+
+  @@unique([trainId, stopSequence])
+  @@index([trainId])
+  @@index([stationId])
+  @@map("train_stops")
+}
+
+model TrainSchedule {
+  id            String    @id @default(uuid())
+  trainId       String
+  train         Train     @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isCurrent     Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  @@index([trainId])
+  @@map("train_schedules")
+}
+
+model TrainRunningStatus {
+  id                 String            @id @default(uuid())
+  trainId            String
+  train              Train             @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  journeyDate        String            // "YYYY-MM-DD"
+  currentStationId   String?
+  currentStation     Station?          @relation("CurrentStationStatus", fields: [currentStationId], references: [id])
+  nextStationId      String?
+  nextStation        Station?          @relation("NextStationStatus", fields: [nextStationId], references: [id])
+  delayMinutes       Int               @default(0)
+  status             RunningStatusEnum @default(ON_TIME)
+  lastLocationName   String            @default("")
+  distanceCoveredKm  Float             @default(0.0)
+  distanceRemainingKm Float            @default(0.0)
+  sourceProvider     String            @default("MockRailwayDataProvider")
+  lastReportedAt     DateTime          @default(now())
+  createdAt          DateTime          @default(now())
+
+  @@index([trainId, journeyDate])
+  @@map("train_running_statuses")
+}
+
+model PNRRecord {
+  id                String         @id @default(uuid())
+  pnrNumber         String         @unique // 10 digit string
+  trainId           String
+  train             Train          @relation(fields: [trainId], references: [id])
+  journeyDate       String         // "YYYY-MM-DD"
+  fromStationId     String
+  fromStation       Station        @relation("PNRFromStation", fields: [fromStationId], references: [id])
+  toStationId       String
+  toStation         Station        @relation("PNRToStation", fields: [toStationId], references: [id])
+  boardingStationId String
+  boardingStation   Station        @relation("PNRBoardingStation", fields: [boardingStationId], references: [id])
+  chartingStatus    ChartingStatus @default(CHART_NOT_PREPARED)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  passengers        PNRPassenger[]
+
+  @@index([pnrNumber])
+  @@map("pnr_records")
+}
+
+model PNRPassenger {
+  id              String     @id @default(uuid())
+  pnrId           String
+  pnr             PNRRecord  @relation(fields: [pnrId], references: [id], onDelete: Cascade)
+  passengerNumber Int
+  bookingStatus   String     // "CNF", "RAC 12", "WL 45"
+  currentStatus   String     // "CNF", "RAC 4", "WL 10"
+  coach           String?    // "B1", "S4"
+  berth           Int?       // 24
+  berthType       BerthType?
+
+  @@unique([pnrId, passengerNumber])
+  @@index([pnrId])
+  @@map("pnr_passengers")
+}
+
+model Platform {
+  id             String   @id @default(uuid())
+  stationId      String
+  station        Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  platformNumber Int
+  status         String   @default("IDLE") // IDLE, OCCUPIED
+  updatedAt      DateTime @updatedAt
+
+  @@unique([stationId, platformNumber])
+  @@map("platforms")
+}
+
+model Alert {
+  id                    String              @id @default(uuid())
+  userId                String
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainId               String
+  train                 Train               @relation(fields: [trainId], references: [id])
+  journeyDate           String              // "YYYY-MM-DD"
+  alertType             AlertType           @default(DELAY)
+  delayThresholdMinutes Int                 @default(15)
+  channel               NotificationChannel @default(PUSH)
+  isTriggered           Boolean             @default(false)
+  triggeredAt           DateTime?
+  isActive              Boolean             @default(true)
+  createdAt             DateTime            @default(now())
+
+  @@index([userId])
+  @@index([trainId, journeyDate])
+  @@map("alerts")
+}
+
+model Notification {
+  id        String              @id @default(uuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  channel   NotificationChannel @default(IN_APP)
+  isRead    Boolean             @default(false)
+  sentAt    DateTime            @default(now())
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+model Favorite {
+  id        String       @id @default(uuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemType  FavoriteType
+  targetId  String       // Train Number, Station Code, or "HYB-MAS"
+  metadata  Json         @default("{}")
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@map("favorites")
+}
+
+model Journey {
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainId       String
+  train         Train         @relation(fields: [trainId], references: [id])
+  fromStationId String
+  fromStation   Station       @relation("JourneyFromStation", fields: [fromStationId], references: [id])
+  toStationId   String
+  toStation     Station       @relation("JourneyToStation", fields: [toStationId], references: [id])
+  journeyDate   String        // "YYYY-MM-DD"
+  pnrNumber     String?
+  status        JourneyStatus @default(UPCOMING)
+  createdAt     DateTime      @default(now())
+
+  @@index([userId])
+  @@map("journeys")
+}
+
+model Announcement {
+  id        String               @id @default(uuid())
+  stationId String?
+  station   Station?             @relation(fields: [stationId], references: [id])
+  trainId   String?
+  train     Train?               @relation(fields: [trainId], references: [id])
+  title     String
+  message   String
+  severity  AnnouncementSeverity @default(INFO)
+  startsAt  DateTime             @default(now())
+  endsAt    DateTime
+  createdAt DateTime             @default(now())
+
+  @@map("announcements")
+}
+
+model UserReport {
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation("UserReportsSubmitted", fields: [userId], references: [id])
+  reportType  UserReportType
+  trainId     String?
+  train       Train?         @relation(fields: [trainId], references: [id])
+  stationId   String?
+  station     Station?       @relation(fields: [stationId], references: [id])
+  description String
+  status      ReportStatus   @default(PENDING)
+  reviewedById String?
+  reviewedBy  User?          @relation("UserReportsReviewed", fields: [reviewedById], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status])
+  @@map("user_reports")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String   // e.g. "TRAIN_CREATE", "STATION_UPDATE"
+  entity    String   // e.g. "Train", "Station"
+  entityId  String
+  diff      Json     @default("{}")
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
